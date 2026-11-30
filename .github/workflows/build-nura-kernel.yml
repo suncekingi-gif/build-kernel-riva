@@ -18,7 +18,6 @@ jobs:
           HOST_NURA="gitlab.nura.eco"
           git clone --depth=1 "https://${HOST_NURA}/nura/pmbootstrap.git" pmbootstrap
           chmod +x pmbootstrap/pmbootstrap.py
-          # Pastikan pmbootstrap selalu menerima remote origin apapun tanpa error URL
           sed -i 's/raise RuntimeError.*could not find remote name.*/return "origin"/g' pmbootstrap/pmb/helpers/git.py
 
       - name: Konfigurasi pmbootstrap & Clone pmaports Nura
@@ -31,38 +30,17 @@ jobs:
           mkdir -p "$(dirname "${PMAPORTS_DIR}")"
           git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" "${PMAPORTS_DIR}"
           git -C "${PMAPORTS_DIR}" remote set-url origin "https://${PMOS_HOST}/postmarketOS/pmaports.git"
-          git -C "${PMAPORTS_DIR}" remote add nura "https://${HOST_NURA}/nura/pmaports.git"
 
-          mkdir -p ~/.config
-          cat << EOF > ~/.config/pmbootstrap.cfg
-          [pmbootstrap]
-          aports = ${PMAPORTS_DIR}
-          ccache_size = 5G
-          device = xiaomi-riva
-          extra_packages = pipewire,wireplumber,alsa-ucm-conf,modemmanager
-          hostname = riva
-          build_pkgs_on_install = False
-          is_default_channel = False
-          jobs = 4
-          kernel = mainline
-          keymap = 
-          locale = C.UTF-8
-          mirror_alpine = http://alpinelinux.org
-          mirrors_postmarketos = https://${MIRROR_NURA}/nura/
-          nonfree_firmware = True
-          nonfree_userland = False
-          port_distfiles = /home/runner/.local/var/pmbootstrap/cache_distfiles
-          qemu_redir_stdio = False
-          ssh_key_glob = ~/.ssh/id_*.pub
-          ssh_keys = False
-          sudo_timer = False
-          systemd = default
-          timezone = GMT
-          ui = console
-          ui_extras = False
-          user = user
-          work = /home/runner/.local/var/pmbootstrap
-          EOF
+          # Biarkan pmbootstrap init membuat format config v3.12.1 secara otomatis
+          yes "" | ./pmbootstrap/pmbootstrap.py init || true
+
+          # Atur device xiaomi-riva, UI console, dan mirror Nura di config yang baru dibuat
+          ./pmbootstrap/pmbootstrap.py config device xiaomi-riva
+          ./pmbootstrap/pmbootstrap.py config ui console
+          ./pmbootstrap/pmbootstrap.py config kernel mainline
+          ./pmbootstrap/pmbootstrap.py config extra_packages "pipewire,wireplumber,alsa-ucm-conf,modemmanager"
+          ./pmbootstrap/pmbootstrap.py config mirrors_postmarketos "https://${MIRROR_NURA}/nura/"
+          cat ~/.config/pmbootstrap_v3.cfg ~/.config/pmbootstrap.cfg 2>/dev/null || true
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
