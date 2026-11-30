@@ -1,0 +1,110 @@
+name: Build Full Kernel, Audio, Display & Modem Nura (xiaomi-riva)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-nura:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Instal Paket Pendukung
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3 python3-pip openssl abootimg android-sdk-libsparse-utils kpartx parted
+
+      - name: Unduh pmbootstrap Nura
+        run: |
+          git clone --depth=1 https://nura.eco
+          chmod +x pmbootstrap/pmbootstrap.py
+
+      - name: Konfigurasi pmbootstrap untuk xiaomi-riva (Edge Terbaru)
+        run: |
+          mkdir -p ~/.config
+          cat << 'EOF' > ~/.config/pmbootstrap.cfg
+          [pmbootstrap]
+          aports = /home/runner/.local/var/pmbootstrap/cache_git/pmaports
+          ccache_size = 5G
+          device = xiaomi-riva
+          extra_packages = pipewire,wireplumber,alsa-ucm-conf,modemmanager
+          hostname = riva
+          build_pkgs_on_install = False
+          is_default_channel = False
+          jobs = 4
+          kernel = mainline
+          keymap = 
+          locale = C.UTF-8
+          mirror_alpine = http://alpinelinux.org
+          mirrors_postmarketos = https://nura.eco
+          nonfree_firmware = True
+          nonfree_userland = False
+          port_distfiles = /home/runner/.local/var/pmbootstrap/cache_distfiles
+          qemu_redir_stdio = False
+          ssh_key_glob = ~/.ssh/id_*.pub
+          ssh_keys = False
+          sudo_timer = False
+          systemd = default
+          timezone = GMT
+          ui = console
+          ui_extras = False
+          user = user
+          work = /home/runner/.local/var/pmbootstrap
+          EOF
+
+          ./pmbootstrap/pmbootstrap.py -y pull
+
+      - name: Bangun Image Nura Terbaru & Ekspor boot.img
+        run: |
+          printf "123456\n123456\n" | ./pmbootstrap/pmbootstrap.py -y install --no-fde
+          mkdir -p ~/hasil_nura
+          ./pmbootstrap/pmbootstrap.py -y export ~/hasil_nura
+          ls -lh ~/hasil_nura
+
+      - name: Pertahankan cmdline Asli Nura + Arahkan ke Partisi 2 Debian
+        run: |
+          cd ~/hasil_nura
+          abootimg -x boot.img
+          echo "=== CMDLINE ASLI NURA ==="
+          cat bootimg.cfg
+          
+          # Pertahankan semua parameter bawaan Nura (panel, backlight, modem), cukup tambahkan/arahkan root ke mmcblk1p2
+          OLD_CMD=$(grep '^cmdline =' bootimg.cfg | sed 's/^cmdline = //')
+          NEW_CMD="${OLD_CMD} root=/dev/mmcblk1p2 rw rootwait"
+          sed -i "s|^cmdline =.*|cmdline = ${NEW_CMD}|" bootimg.cfg
+          
+          echo "=== CMDLINE BARU ==="
+          cat bootimg.cfg
+          abootimg --create boot-debian-nura.img -f bootimg.cfg -k zImage -r initrd.img
+
+      - name: Kemas Lengkap Driver, Firmware, Audio UCM2, Udev & Modprobe Nura
+        run: |
+          cd ~/hasil_nura
+          LOOP_DEV=$(sudo kpartx -av xiaomi-riva.img | awk 'NR==2{print $3}')
+          mkdir -p mnt_nura
+          sudo mount /dev/mapper/${LOOP_DEV} mnt_nura
+
+          # Kemas semua komponen perangkat keras Nura (modul, firmware, audio UCM2, aturan udev, konfigurasi modul)
+          sudo tar --ignore-failed-read -czvf update_nura_riva_full.tar.gz -C mnt_nura \
+            lib/modules \
+            lib/firmware \
+            usr/share/alsa/ucm2 \
+            usr/lib/udev/rules.d \
+            etc/udev/rules.d \
+            etc/modules-load.d \
+            etc/modprobe.d
+
+          sudo chown runner:runner update_nura_riva_full.tar.gz
+          sudo umount mnt_nura
+          sudo kpartx -d xiaomi-riva.img
+
+          mkdir -p ~/final_artifact
+          cp boot-debian-nura.img ~/final_artifact/
+          cp boot.img ~/final_artifact/boot-nura-asli.img
+          cp update_nura_riva_full.tar.gz ~/final_artifact/
+          ls -lh ~/final_artifact
+
+      - name: Upload Hasil Build Lengkap
+        uses: actions/upload-artifact@v4
+        with:
+          name: nura-full-support-riva
+          path: ~/final_artifact/
