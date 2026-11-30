@@ -16,14 +16,12 @@ jobs:
       - name: Instal Paket Pendukung
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip wget
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip
 
       - name: Unduh Toolchain Clang & GCC ARM64
         run: |
           mkdir -p ~/toolchain/clang ~/toolchain/gcc64 ~/toolchain/gcc32
-          wget -q https://github.com -O clang.tar.gz
-          tar -xzf clang.tar.gz -C ~/toolchain/clang
-          rm clang.tar.gz
+          git clone --depth=1 https://github.com ~/toolchain/clang
           git clone --depth=1 https://github.com ~/toolchain/gcc64
           git clone --depth=1 https://github.com ~/toolchain/gcc32
 
