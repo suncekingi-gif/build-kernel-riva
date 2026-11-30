@@ -23,8 +23,8 @@ jobs:
       - name: Konfigurasi pmbootstrap & Clone pmaports Nura
         run: |
           HOST_NURA="gitlab.nura.eco"
-          MIRROR_NURA="mirror.nura.eco"
           PMOS_HOST="gitlab.postmarketos.org"
+          PMOS_MIRROR="mirror.postmarketos.org"
           PMAPORTS_DIR="/home/runner/.local/var/pmbootstrap/cache_git/pmaports"
           
           mkdir -p "$(dirname "${PMAPORTS_DIR}")"
@@ -34,12 +34,12 @@ jobs:
           # Buat format config v3.12.1 secara otomatis
           yes "" | ./pmbootstrap/pmbootstrap.py init || true
 
-          # Gunakan port unified qcom-msm89x7 (mencakup Redmi 5A riva)
+          # Gunakan port unified qcom-msm89x7 & mirror resmi yang memiliki x86_64 + aarch64
           ./pmbootstrap/pmbootstrap.py config device qcom-msm89x7
           ./pmbootstrap/pmbootstrap.py config ui console
           ./pmbootstrap/pmbootstrap.py config kernel mainline
           ./pmbootstrap/pmbootstrap.py config extra_packages "pipewire,wireplumber,alsa-ucm-conf,modemmanager"
-          ./pmbootstrap/pmbootstrap.py config mirrors.pmaports "https://${MIRROR_NURA}/nura/"
+          ./pmbootstrap/pmbootstrap.py config mirrors.pmaports "https://${PMOS_MIRROR}/postmarketos/"
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
@@ -51,7 +51,6 @@ jobs:
       - name: Pertahankan cmdline Asli Nura + Arahkan ke Partisi 2 Debian
         run: |
           cd ~/hasil_nura
-          # Cari file boot.img yang diekspor (bisa bernama boot.img atau boot-qcom-msm89x7.img)
           BOOT_FILE=$(ls boot*.img | head -n 1)
           abootimg -x "${BOOT_FILE}"
           echo "=== CMDLINE ASLI NURA ==="
@@ -68,6 +67,7 @@ jobs:
       - name: Kemas Lengkap Driver, Firmware, Audio UCM2, Udev & Modprobe Nura
         run: |
           cd ~/hasil_nura
+          BOOT_FILE=$(ls boot*.img | grep -v "boot-debian-nura" | head -n 1)
           IMG_FILE=$(ls qcom-msm89x7*.img | head -n 1)
           LOOP_DEV=$(sudo kpartx -av "${IMG_FILE}" | awk 'NR==2{print $3}')
           mkdir -p mnt_nura
