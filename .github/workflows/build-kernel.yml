@@ -21,13 +21,13 @@ jobs:
       - name: Unduh Toolchain Clang & GCC ARM64
         run: |
           mkdir -p ~/toolchain/clang ~/toolchain/gcc64 ~/toolchain/gcc32
-          git clone --depth=1 https://github.com ~/toolchain/clang
-          git clone --depth=1 https://github.com ~/toolchain/gcc64
-          git clone --depth=1 https://github.com ~/toolchain/gcc32
+          curl -sL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master-kernel-build-2021/clang-r416183b.tar.gz" | tar -xz -C ~/toolchain/clang
+          curl -sL "https://googlesource.com" | tar -xz -C ~/toolchain/gcc64
+          curl -sL "https://googlesource.com" | tar -xz -C ~/toolchain/gcc32
 
       - name: Unduh Source Kernel 4.19 Redmi 5A (LineageOS 20)
         run: |
-          git clone --depth=1 https://github.com -b lineage-20 kernel
+          git clone --depth=1 -b lineage-20 https://github.com kernel
 
       - name: Integrasikan KernelSU-Next (Legacy 4.19)
         run: |
@@ -43,17 +43,15 @@ jobs:
           # Memuat defconfig standar Mi8917 / Riva
           make O=out ARCH=arm64 vendor/msm8917-perf_defconfig || make O=out ARCH=arm64 msm8917-perf_defconfig || make O=out ARCH=arm64 riva_defconfig
           
-          # Aktifkan KernelSU & Kprobes (wajib untuk hooking KSU pada kernel 4.19)
+          # Aktifkan KernelSU & Kprobes
           ./scripts/config --file out/.config -e KSU
           ./scripts/config --file out/.config -e KPROBES
           ./scripts/config --file out/.config -e HAVE_KPROBES
           ./scripts/config --file out/.config -e KPROBE_EVENTS
           ./scripts/config --file out/.config -e OVERLAY_FS
           
-          # Aktifkan KEXEC (untuk pindah kembali ke Debian dari Android tanpa kabel OTG)
+          # Aktifkan KEXEC & F2FS
           ./scripts/config --file out/.config -e KEXEC
-          
-          # Aktifkan F2FS (opsional agar partisi userdata di SD Card lebih responsif)
           ./scripts/config --file out/.config -e F2FS_FS
           
           make O=out ARCH=arm64 olddefconfig
