@@ -31,15 +31,15 @@ jobs:
           git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" "${PMAPORTS_DIR}"
           git -C "${PMAPORTS_DIR}" remote set-url origin "https://${PMOS_HOST}/postmarketOS/pmaports.git"
 
-          # Biarkan pmbootstrap init membuat format config v3.12.1 secara otomatis
+          # Buat format config v3.12.1 secara otomatis
           yes "" | ./pmbootstrap/pmbootstrap.py init || true
 
-          # Atur device xiaomi-riva, UI console, dan mirror Nura di config yang baru dibuat
+          # Atur device xiaomi-riva, UI console, dan mirror Nura (pakai mirrors.pmaports)
           ./pmbootstrap/pmbootstrap.py config device xiaomi-riva
           ./pmbootstrap/pmbootstrap.py config ui console
           ./pmbootstrap/pmbootstrap.py config kernel mainline
           ./pmbootstrap/pmbootstrap.py config extra_packages "pipewire,wireplumber,alsa-ucm-conf,modemmanager"
-          ./pmbootstrap/pmbootstrap.py config mirrors_postmarketos "https://${MIRROR_NURA}/nura/"
+          ./pmbootstrap/pmbootstrap.py config mirrors.pmaports "https://${MIRROR_NURA}/nura/"
           cat ~/.config/pmbootstrap_v3.cfg ~/.config/pmbootstrap.cfg 2>/dev/null || true
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
