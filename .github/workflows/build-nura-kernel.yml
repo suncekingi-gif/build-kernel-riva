@@ -1,4 +1,4 @@
-name: Build Full Kernel, Audio, Display & Modem Nura (xiaomi-riva)
+name: Build Full Kernel, Audio, Display & Modem Nura (qcom-msm89x7 / Redmi 5A)
 
 on:
   workflow_dispatch:
@@ -34,13 +34,12 @@ jobs:
           # Buat format config v3.12.1 secara otomatis
           yes "" | ./pmbootstrap/pmbootstrap.py init || true
 
-          # Atur device xiaomi-riva, UI console, dan mirror Nura (pakai mirrors.pmaports)
-          ./pmbootstrap/pmbootstrap.py config device xiaomi-riva
+          # Gunakan port unified qcom-msm89x7 (mencakup Redmi 5A riva)
+          ./pmbootstrap/pmbootstrap.py config device qcom-msm89x7
           ./pmbootstrap/pmbootstrap.py config ui console
           ./pmbootstrap/pmbootstrap.py config kernel mainline
           ./pmbootstrap/pmbootstrap.py config extra_packages "pipewire,wireplumber,alsa-ucm-conf,modemmanager"
           ./pmbootstrap/pmbootstrap.py config mirrors.pmaports "https://${MIRROR_NURA}/nura/"
-          cat ~/.config/pmbootstrap_v3.cfg ~/.config/pmbootstrap.cfg 2>/dev/null || true
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
@@ -52,7 +51,9 @@ jobs:
       - name: Pertahankan cmdline Asli Nura + Arahkan ke Partisi 2 Debian
         run: |
           cd ~/hasil_nura
-          abootimg -x boot.img
+          # Cari file boot.img yang diekspor (bisa bernama boot.img atau boot-qcom-msm89x7.img)
+          BOOT_FILE=$(ls boot*.img | head -n 1)
+          abootimg -x "${BOOT_FILE}"
           echo "=== CMDLINE ASLI NURA ==="
           cat bootimg.cfg
           
@@ -67,7 +68,8 @@ jobs:
       - name: Kemas Lengkap Driver, Firmware, Audio UCM2, Udev & Modprobe Nura
         run: |
           cd ~/hasil_nura
-          LOOP_DEV=$(sudo kpartx -av xiaomi-riva.img | awk 'NR==2{print $3}')
+          IMG_FILE=$(ls qcom-msm89x7*.img | head -n 1)
+          LOOP_DEV=$(sudo kpartx -av "${IMG_FILE}" | awk 'NR==2{print $3}')
           mkdir -p mnt_nura
           sudo mount /dev/mapper/${LOOP_DEV} mnt_nura
 
@@ -82,11 +84,11 @@ jobs:
 
           sudo chown runner:runner update_nura_riva_full.tar.gz
           sudo umount mnt_nura
-          sudo kpartx -d xiaomi-riva.img
+          sudo kpartx -d "${IMG_FILE}"
 
           mkdir -p ~/final_artifact
           cp boot-debian-nura.img ~/final_artifact/
-          cp boot.img ~/final_artifact/boot-nura-asli.img
+          cp "${BOOT_FILE}" ~/final_artifact/boot-nura-asli.img
           cp update_nura_riva_full.tar.gz ~/final_artifact/
           ls -lh ~/final_artifact
 
