@@ -15,13 +15,16 @@ jobs:
 
       - name: Unduh pmbootstrap Nura
         run: |
-          git clone --depth=1 https://nura.eco
+          HOST_NURA="gitlab.nura.eco"
+          git clone --depth=1 "https://${HOST_NURA}/nura/pmbootstrap.git" pmbootstrap
           chmod +x pmbootstrap/pmbootstrap.py
 
       - name: Konfigurasi pmbootstrap untuk xiaomi-riva (Edge Terbaru)
         run: |
+          HOST_NURA="gitlab.nura.eco"
+          MIRROR_NURA="mirror.nura.eco"
           mkdir -p ~/.config
-          cat << 'EOF' > ~/.config/pmbootstrap.cfg
+          cat << EOF > ~/.config/pmbootstrap.cfg
           [pmbootstrap]
           aports = /home/runner/.local/var/pmbootstrap/cache_git/pmaports
           ccache_size = 5G
@@ -35,7 +38,7 @@ jobs:
           keymap = 
           locale = C.UTF-8
           mirror_alpine = http://alpinelinux.org
-          mirrors_postmarketos = https://nura.eco
+          mirrors_postmarketos = https://${MIRROR_NURA}/nura/
           nonfree_firmware = True
           nonfree_userland = False
           port_distfiles = /home/runner/.local/var/pmbootstrap/cache_distfiles
@@ -51,7 +54,7 @@ jobs:
           work = /home/runner/.local/var/pmbootstrap
           EOF
 
-          ./pmbootstrap/pmbootstrap.py -y pull
+          git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" /home/runner/.local/var/pmbootstrap/cache_git/pmaports
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
@@ -67,7 +70,6 @@ jobs:
           echo "=== CMDLINE ASLI NURA ==="
           cat bootimg.cfg
           
-          # Pertahankan semua parameter bawaan Nura (panel, backlight, modem), cukup tambahkan/arahkan root ke mmcblk1p2
           OLD_CMD=$(grep '^cmdline =' bootimg.cfg | sed 's/^cmdline = //')
           NEW_CMD="${OLD_CMD} root=/dev/mmcblk1p2 rw rootwait"
           sed -i "s|^cmdline =.*|cmdline = ${NEW_CMD}|" bootimg.cfg
@@ -83,7 +85,6 @@ jobs:
           mkdir -p mnt_nura
           sudo mount /dev/mapper/${LOOP_DEV} mnt_nura
 
-          # Kemas semua komponen perangkat keras Nura (modul, firmware, audio UCM2, aturan udev, konfigurasi modul)
           sudo tar --ignore-failed-read -czvf update_nura_riva_full.tar.gz -C mnt_nura \
             lib/modules \
             lib/firmware \
