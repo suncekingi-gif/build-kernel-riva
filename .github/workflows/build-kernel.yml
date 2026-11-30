@@ -1,0 +1,84 @@
+name: Build Kernel 4.19 Redmi 5A (KernelSU-Next + KEXEC)
+
+on:
+  workflow_dispatch: # Jalankan manual lewat tombol "Run workflow"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Bersihkan Ruang Disk Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+
+      - name: Instal Paket Pendukung
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip
+
+      - name: Unduh Toolchain Clang & GCC ARM64
+        run: |
+          mkdir -p ~/toolchain/clang ~/toolchain/gcc64 ~/toolchain/gcc32
+          git clone --depth=1 https://gitlab.com ~/toolchain/clang
+          git clone --depth=1 https://github.com ~/toolchain/gcc64
+          git clone --depth=1 https://github.com ~/toolchain/gcc32
+
+      - name: Unduh Source Kernel 4.19 Redmi 5A (LineageOS 20)
+        run: |
+          git clone --depth=1 https://github.com -b lineage-20 kernel
+
+      - name: Integrasikan KernelSU-Next (Legacy 4.19)
+        run: |
+          cd kernel
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+
+      - name: Konfigurasi Kernel (KSU + Kprobes + KEXEC + F2FS)
+        run: |
+          cd kernel
+          export ARCH=arm64
+          export SUBARCH=arm64
+          
+          # Memuat defconfig standar Mi8917 / Riva
+          make O=out ARCH=arm64 vendor/msm8917-perf_defconfig || make O=out ARCH=arm64 msm8917-perf_defconfig || make O=out ARCH=arm64 riva_defconfig
+          
+          # Aktifkan KernelSU & Kprobes (wajib untuk hooking KSU pada kernel 4.19)
+          ./scripts/config --file out/.config -e KSU
+          ./scripts/config --file out/.config -e KPROBES
+          ./scripts/config --file out/.config -e HAVE_KPROBES
+          ./scripts/config --file out/.config -e KPROBE_EVENTS
+          ./scripts/config --file out/.config -e OVERLAY_FS
+          
+          # Aktifkan KEXEC (untuk pindah kembali ke Debian dari Android tanpa kabel OTG)
+          ./scripts/config --file out/.config -e KEXEC
+          
+          # Aktifkan F2FS (opsional agar partisi userdata di SD Card lebih responsif)
+          ./scripts/config --file out/.config -e F2FS_FS
+          
+          make O=out ARCH=arm64 olddefconfig
+
+      - name: Kompilasi Kernel (Image.gz-dtb)
+        run: |
+          cd kernel
+          export PATH="$HOME/toolchain/clang/bin:$HOME/toolchain/gcc64/bin:$HOME/toolchain/gcc32/bin:$PATH"
+          
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
+            Image.gz-dtb
+
+      - name: Kemas Hasil Build
+        run: |
+          mkdir -p hasil_build
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb hasil_build/
+          cp kernel/out/.config hasil_build/kernel_config.txt
+
+      - name: Upload Artifact (Download Hasil)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-4.19-riva-ksunext-kexec
+          path: hasil_build/
