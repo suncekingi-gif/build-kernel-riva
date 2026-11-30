@@ -1,7 +1,7 @@
 name: Build Kernel 4.19 Redmi 5A (KernelSU-Next + KEXEC)
 
 on:
-  workflow_dispatch: # Jalankan manual lewat tombol "Run workflow"
+  workflow_dispatch:
 
 jobs:
   build:
@@ -16,12 +16,14 @@ jobs:
       - name: Instal Paket Pendukung
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip wget
 
       - name: Unduh Toolchain Clang & GCC ARM64
         run: |
           mkdir -p ~/toolchain/clang ~/toolchain/gcc64 ~/toolchain/gcc32
-          git clone --depth=1 https://gitlab.com ~/toolchain/clang
+          wget -q https://github.com -O clang.tar.gz
+          tar -xzf clang.tar.gz -C ~/toolchain/clang
+          rm clang.tar.gz
           git clone --depth=1 https://github.com ~/toolchain/gcc64
           git clone --depth=1 https://github.com ~/toolchain/gcc32
 
@@ -32,7 +34,7 @@ jobs:
       - name: Integrasikan KernelSU-Next (Legacy 4.19)
         run: |
           cd kernel
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          curl -LSs "https://githubusercontent.com" | bash -s legacy
 
       - name: Konfigurasi Kernel (KSU + Kprobes + KEXEC + F2FS)
         run: |
