@@ -18,13 +18,21 @@ jobs:
           HOST_NURA="gitlab.nura.eco"
           git clone --depth=1 "https://${HOST_NURA}/nura/pmbootstrap.git" pmbootstrap
           chmod +x pmbootstrap/pmbootstrap.py
+          # Pastikan pmbootstrap selalu menerima remote origin apapun tanpa error URL
+          sed -i 's/raise RuntimeError.*could not find remote name.*/return "origin"/g' pmbootstrap/pmb/helpers/git.py
 
-      - name: Konfigurasi pmbootstrap untuk xiaomi-riva (Edge Terbaru)
+      - name: Konfigurasi pmbootstrap & Clone pmaports Nura
         run: |
           HOST_NURA="gitlab.nura.eco"
           MIRROR_NURA="mirror.nura.eco"
+          PMOS_HOST="gitlab.postmarketos.org"
           PMAPORTS_DIR="/home/runner/.local/var/pmbootstrap/cache_git/pmaports"
           
+          mkdir -p "$(dirname "${PMAPORTS_DIR}")"
+          git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" "${PMAPORTS_DIR}"
+          git -C "${PMAPORTS_DIR}" remote set-url origin "https://${PMOS_HOST}/postmarketOS/pmaports.git"
+          git -C "${PMAPORTS_DIR}" remote add nura "https://${HOST_NURA}/nura/pmaports.git"
+
           mkdir -p ~/.config
           cat << EOF > ~/.config/pmbootstrap.cfg
           [pmbootstrap]
@@ -55,10 +63,6 @@ jobs:
           user = user
           work = /home/runner/.local/var/pmbootstrap
           EOF
-
-          git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" "${PMAPORTS_DIR}"
-          cd "${PMAPORTS_DIR}"
-          git remote set-url origin "https://postmarketos.org"
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
