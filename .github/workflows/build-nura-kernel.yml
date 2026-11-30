@@ -23,10 +23,12 @@ jobs:
         run: |
           HOST_NURA="gitlab.nura.eco"
           MIRROR_NURA="mirror.nura.eco"
+          PMAPORTS_DIR="/home/runner/.local/var/pmbootstrap/cache_git/pmaports"
+          
           mkdir -p ~/.config
           cat << EOF > ~/.config/pmbootstrap.cfg
           [pmbootstrap]
-          aports = /home/runner/.local/var/pmbootstrap/cache_git/pmaports
+          aports = ${PMAPORTS_DIR}
           ccache_size = 5G
           device = xiaomi-riva
           extra_packages = pipewire,wireplumber,alsa-ucm-conf,modemmanager
@@ -54,7 +56,9 @@ jobs:
           work = /home/runner/.local/var/pmbootstrap
           EOF
 
-          git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" /home/runner/.local/var/pmbootstrap/cache_git/pmaports
+          git clone --depth=1 "https://${HOST_NURA}/nura/pmaports.git" "${PMAPORTS_DIR}"
+          cd "${PMAPORTS_DIR}"
+          git remote set-url origin "https://postmarketos.org"
 
       - name: Bangun Image Nura Terbaru & Ekspor boot.img
         run: |
